@@ -1,0 +1,205 @@
+MindCare Campus — Digital Psychological Intervention System
+
+1. High-level objective
+
+A stigma-free, confidential, scalable web (PWA) platform for students that provides: AI first-aid (chatbot), confidential booking, multilingual psychoeducation, moderated peer support, and an admin analytics dashboard (anonymous) so colleges can monitor trends and act.
+
+2. Core design principles
+
+Privacy-first & confidential (minimal personal data, optional anonymity)
+
+Low-friction (simple UI, mobile-first PWA)
+
+Localization (regional languages + offline content caching)
+
+Moderation & safety (human-in-loop escalation)
+
+Data-driven (aggregate anonymous analytics)
+
+3. System architecture (overview)
+[User Browser (PWA/mobile web)]  <--HTTPS-->
+         Frontend (React) - Service Worker (PWA)
+                |
+         REST/GraphQL API (Express / Flask)
+                |
+   -------------------------------
+   |        |         |          |
+Auth   Chatbot   Appointments  Admin Analytics
+  |      (AI)        (DB)          (DB, BI)
+  |      |-----> AI model (LLM or rules)   
+  | 
+Database (MySQL/Postgres) + Redis (session, caching)
+Media storage (S3 or object store) for audio/video
+Analytics/ETL (anonymizer) -> BI dashboards (Grafana/Metabase)
+Optional: Push notifications (Firebase)
+
+4. Tech stack (recommended, easy to implement)
+
+Frontend: React.js + Tailwind or Bootstrap (PWA using service worker)
+
+Backend: Node.js + Express (or Python Flask/Django)
+
+DB: PostgreSQL (relational) + Redis (caching, session)
+
+AI Chatbot: Lightweight approach — Rasa / Dialogflow / OpenAI (for prototyping use an LLM API + safety rules)
+
+Media: AWS S3 / MinIO (or use Firebase Storage)
+
+Maps/Location: optional (for offline support mapping) — Google Maps JS API
+
+Analytics: Metabase or Grafana for admin dashboards
+
+Deployment: Vercel/Netlify for frontend, Render/Heroku for backend, Railway or AWS for DB
+
+CI/CD: GitHub Actions
+
+Authentication: JWT + optional anonymous access token
+
+5. MVP feature list (priority)
+
+MVP (Hackathon demo) — aim to complete these first:
+
+PWA web app (mobile-responsive) with Sign-up / Login (email + optional anonymous mode)
+
+AI First-Aid Chatbot — text chat with canned coping strategies + escalation button to book counselling
+
+Confidential Booking System — book anonymous/identified slots; counsellor calendar (mock data)
+
+Psychoeducational Hub — a few videos, audio relaxations, and guides; language toggle (English + 1 regional language)
+
+Peer Support Forum — moderated forum with threads and volunteer tags (mock moderation tools)
+
+Admin Dashboard — anonymized counts, weekly trends, top concerns (word cloud), list of reports/appointments.
+
+Data: integrate PHQ-9 / GAD-7 screening forms and store scores (anonymized view for admins).
+
+6. Data model / Database schema (key tables)
+
+users
+
+id (PK), name (nullable), email (nullable), password_hash, role (student, counsellor, admin, volunteer), preferred_lang, created_at
+
+anonymous_profiles
+
+anon_id (PK), device_token, created_at, preferred_lang (for anonymous users)
+
+screenings
+
+id, user_id or anon_id, tool (PHQ-9/GAD-7), responses (JSON), score (int), risk_level (enum low/medium/high), created_at
+
+appointments
+
+id, user_id or anon_id, counsellor_id, date_time, mode (online/on-campus), status (pending/confirmed/cancelled/completed), created_at
+
+chat_logs (short retention, pseudo-anonymized)
+
+id, user_id or anon_id, session_id, transcript (encrypted or stored for short time), flagged (bool), created_at
+
+resources
+
+id, title, type (video,audio,article), language, url, tags
+
+forum_posts
+
+id, user_id or anon_id, title, body, tags, status (open/closed), created_at
+
+forum_comments
+
+id, post_id, user_id, comment, created_at
+
+counsellors
+
+id, name, availability_slots (JSON), contact_info
+
+audit_logs
+
+id, action, actor_id, details (JSON), timestamp
+
+7. REST API endpoints (examples)
+
+POST /api/auth/signup — register (or POST /api/auth/anon for anonymous token)
+
+POST /api/auth/login
+
+GET /api/resources?lang=hi
+
+POST /api/screenings — submit PHQ-9/GAD-7
+
+POST /api/chat/start — start chatbot session
+
+POST /api/chat/message — send message (returns bot response)
+
+POST /api/appointments — book slot
+
+GET /api/counsellors/availability
+
+GET /api/forum/posts / POST /api/forum/posts
+
+GET /api/admin/analytics — aggregated anonymous metrics (auth required)
+
+8. Chatbot design & safety
+
+Hybrid approach: start with rule-based flows for immediate coping strategies (breathing exercise, grounding, emergency contact) and a small LLM for conversational flair.
+
+Escalation logic: if PHQ-9/GAD-7 score > threshold or user indicates suicidal ideation → show emergency/hotline and ask for permission to connect to counsellor. Never store PII during escalation unless user consents.
+
+Human-in-loop: flagged sessions are routed to counsellors/volunteers for review (with user consent for follow-up).
+
+Safety filters: profanity and self-harm detection, auto-escalation to emergency info.
+
+9. Privacy, security & ethics
+
+Minimal data collection — allow anonymous usage.
+
+Encryption: encrypt sensitive fields at rest; use TLS in transit.
+
+Data retention policy: short retention for chat transcripts (e.g., 30 days) unless user consents to longer.
+
+Consent: explicit consent before screening or data collection.
+
+Anonymization: before analytics, strip identifiers and bucket ages/locations.
+
+Access controls: role-based access for admin vs counsellor.
+
+Legal & ethical: show disclaimers: not a substitute for emergency services. Provide emergency contact info prominently.
+
+10. UI / UX flows (concise)
+
+A. Student onboarding (2 screens)
+
+Screen 1: choose language, choose anonymous or signup.
+
+Screen 2: quick orientation (what it does, privacy). Option to take a screening.
+
+B. Home / Hub
+
+Top: Chatbot CTA (“I need help”); Next: Quick screening; Resources; Book counsellor; Forum.
+
+C. Chatbot
+
+Typebox, prebuilt suggestions (I feel anxious / I can't sleep / I need immediate help). Show coping tips inline and offer “Book counsellor”.
+
+D. Booking
+
+Choose anonymous or identified booking; show counsellor slots; confirm. Email/SMS optional.
+
+E. Forum
+
+Browse topics, create a thread, upvote, report. Moderator flagging.
+
+F. Admin Dashboard
+
+Overview KPIs: weekly screenings, % high-risk, appointment counts, top keywords (word cloud), top regions (if available), action items.
+
+11. Analytics & KPIs (dashboard)
+
+Number of active users (weekly)
+
+screenings submitted, distribution by risk level
+chatbot sessions, escalation events
+
+Appointment conversion rate (booked → completed)
+
+Forum engagement (posts/comments)
+
+Time-to-response for counsellors
